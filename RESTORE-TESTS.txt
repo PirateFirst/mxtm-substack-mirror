@@ -1,0 +1,9 @@
+Book of Books, full mirror restore drill, pinned commit 0e716081d8db4bd7739d30bb7fedc243c23f3d9c
+
+4289/4289 mirrored files: Git blob SHA-1 and byte lengths verified against the pinned tree (974 posts, 906 full-resolution original covers, 7 index and metadata files, 2402 YouTube thumbnails; 1,421,680,796 bytes).
+4289/4289 SHA-256 checks passed with sha256sum -c SHA256SUMS.txt from the repository root.
+A temporary local copy of all 4289 files verified 4289/4289.
+Two single-byte intentional corruptions on the working copy (one Markdown post, one original cover) were both detected.
+Both affected files were restored from the untouched repository copy without network; 4289/4289 hashes matched again.
+The standalone reader docs/index.html embeds 974/974 posts whose raw Markdown matches the mirrored files byte for byte, with 906 deduplicated cover thumbnails.
+No original post or original cover was modified, and no audio or video was fetched.

@@ -1,0 +1,11 @@
+MXTM TECHNOLOGIES | THE ATELIER
+MANDATE 002: BOOK OF BOOKS, FULL MIRROR RESTORE
+
+1. Open Book-of-Books-Full-Mirror.html (the same file as docs/index.html in the repository) in an ordinary browser, on a phone or a computer. Internet, original platform accounts, remote images, LLMs and paid services are not needed. All 974 mirrored posts are embedded verbatim, with compact offline cover thumbnails.
+2. Search across titles, subtitles, slugs, dates and full text. Sort by newest, oldest, longest or title, and filter by year. The library shows 24 works at a time; use Load more works to continue. Open a work and use Download original text to save its exact Markdown file.
+3. The full-resolution original covers and the original Markdown posts stay untouched in the public repository PirateFirst/mxtm-substack-mirror at the pinned commit recorded in RESTORE-MANIFEST.json. This archive carries the reader, the integrity records and the generator, not a second copy of the 1.42 GB of originals.
+4. RESTORE-MANIFEST.json records origin, byte counts, expected Git blob identifiers and independently computed SHA-256 for every mirrored file. SHA256SUMS.txt can be checked offline from the root of a clone of the repository with sha256sum -c SHA256SUMS.txt.
+5. Scope: 974 Markdown posts, 906 full-resolution original cover images (shared by the 971 posts that have a cover; three posts have none), the README, the Substack and YouTube indexes, posts.json, the cloned YouTube feed and 2402 compact YouTube thumbnails: 4289 files, 1,421,680,796 bytes. Audio and video files are not stored in the mirror and are not certified here. The private vault and raw source export completeness are not certified. External source addresses inside the Markdown are shown as inert text, and the reader makes no network requests.
+6. To rebuild, run python3 scripts/build_book_of_books.py from the repository root (Python 3 with Pillow). It only reads the originals.
+
+#TheEndOfTheWorldIsCancelled
