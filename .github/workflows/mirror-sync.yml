@@ -1,0 +1,37 @@
+name: MXTM Substack Mirror sync
+
+on:
+  schedule:
+    # 01:00 UTC on the 2nd and 16th = 8:00 PM EST on the 1st and 15th
+    - cron: "0 1 2,16 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mirror-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sync public Substack and YouTube data
+        run: python3 scripts/sync_mirror.py
+      - name: Commit and push in batches when files changed
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No mirror changes this run."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "mirror: twice-monthly Substack and YouTube sync (GitHub Actions)"
+          git push origin HEAD:main
