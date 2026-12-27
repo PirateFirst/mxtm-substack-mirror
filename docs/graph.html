@@ -3413,6 +3413,7 @@
       if (!pointerMoved) {
         const { node } = pickNodeAt(e.clientX, e.clientY);
         if (node) {
+          if(parent!==window)parent.postMessage({kind:'mxtm-read',title:String(node.label||node.id)},'https://purveyor.site');
           selectAndInspectNode(node, false);
         } else {
           state.selectedNode = null;
