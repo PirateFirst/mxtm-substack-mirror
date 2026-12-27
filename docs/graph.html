@@ -3300,7 +3300,20 @@
       return { node: bestNode, mx, my };
     }
 
-    let isPointerDown = false;
+    let isPointerDown = false, manualOrbit=false;
+    glCanvas.style.touchAction='none';
+    window.addEventListener('message',e=>{
+      if(e.origin!=='https://purveyor.site'||e.source!==parent||e.data?.kind!=='mxtm-orbit')return;
+      manualOrbit=e.data.manual===true;
+      if(!manualOrbit){
+        isPointerDown=false;
+        state.draggedNode=null;
+        glCanvas.classList.remove('dragging');
+      }
+      if(!state.mode3D)btn3D.click();
+      state.autoRotate3D=!manualOrbit;
+      document.getElementById('chk-autorotate').checked=!manualOrbit;
+    });
     let pointerMoved = false;
     let downX = 0;
     let downY = 0;
@@ -3322,7 +3335,7 @@
       glCanvas.setPointerCapture(e.pointerId);
 
       const { node } = pickNodeAt(e.clientX, e.clientY);
-      if (node && e.button === 0 && !e.shiftKey) {
+      if (!manualOrbit && node && e.button === 0 && !e.shiftKey) {
         state.draggedNode = node;
         state.simAlpha = Math.max(state.simAlpha, 0.35);
       }
