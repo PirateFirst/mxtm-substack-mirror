@@ -1514,7 +1514,16 @@
       .search-wrap { width: 170px; }
     }
   </style>
-</head>
+<style>
+#graph-tools { display:none }
+@media (max-width:760px) and (max-height:600px) {
+ #graph-tools { display:block }
+ #top-bar .stats-pill, #bottom-bar, #top-bar:not(.expanded) .bar-cluster:nth-child(2) {display:none!important}
+ #top-bar .bar-cluster:first-child {flex-wrap:nowrap;max-width:100%}
+ #top-bar .brand-title {min-width:0;overflow:hidden}
+ #vault-title {text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+}
+</style></head>
 <body>
   <div id="app-shell">
     <div class="google-accent-strip">
@@ -1530,6 +1539,7 @@
     <div id="top-bar">
       <div class="bar-cluster">
         <button id="btn-toggle-filters" class="icon-btn active" title="Toggle Filters & Physics Panel">☰ Filters</button>
+        <button id="graph-tools" class="icon-btn" aria-expanded="false">Tools</button>
         <div class="brand-title" title="Click to toggle Federated Search Hub">
           <canvas id="brand-logo-canvas" width="56" height="56"></canvas>
           <span id="vault-title">Knowledge Compiler</span>
@@ -1707,7 +1717,7 @@
           </label>
           <label class="toggle-row">
             <span>3D Auto-Orbit Camera</span>
-            <input id="chk-autorotate" type="checkbox">
+            <input id="chk-autorotate" checked type="checkbox">
           </label>
         </div>
 
@@ -2045,6 +2055,10 @@
     }
 
     function registerNodeMetadata(n, idx = allNodes.length) {
+      // New records may arrive without layout coordinates. Seed before pairwise forces.
+      if (!Number.isFinite(n.x)) n.x = 150 * Math.cos(idx * 2.39996);
+      if (!Number.isFinite(n.y)) n.y = 150 * Math.sin(idx * 2.39996);
+      if (!Number.isFinite(n.z)) n.z = (idx * 73) % 300 - 150;
       n.idx = idx;
       n.vx = 0;
       n.vy = 0;
@@ -2179,7 +2193,7 @@
       labelLod: 55,
       showOrphans: true,
       showArrows: true,
-      autoRotate3D: false,
+      autoRotate3D: true,
       repulsion: 300,
       linkDist: 120,
       gravity: 0.018,
@@ -2725,7 +2739,7 @@
         const sinY = Math.sin(state.yaw);
         const cosP = Math.cos(state.pitch);
         const sinP = Math.sin(state.pitch);
-        const fov = 720;
+        const fov = Math.min(720, Math.max(320, viewWidth * 1.05));
 
         for (let i = 0; i < visibleNodes.length; i++) {
           const n = visibleNodes[i];
@@ -2751,6 +2765,9 @@
       return 1.0 - (sy / viewHeight) * 2.0;
     }
 
+    document.getElementById("graph-tools").onclick = function() {
+      this.setAttribute("aria-expanded", document.getElementById("top-bar").classList.toggle("expanded"));
+    };
     const pressedKeys = new Set();
 
     function stepKeyboardCamera() {
@@ -2798,13 +2815,13 @@
       }
     }
 
-    function renderFrame() {
+    function renderFrame(dt) {
       if (viewWidth < 10 || viewHeight < 10) return;
 
       stepKeyboardCamera();
 
-      if (state.mode3D && state.autoRotate3D && !state.draggedNode) {
-        state.yaw += 0.0035;
+      if (state.mode3D && state.autoRotate3D && !isPointerDown && !state.draggedNode) {
+        state.yaw += 0.00021 * dt;
       }
 
       if (state.simAlpha > 0.005 || state.draggedNode) {
@@ -3236,6 +3253,11 @@
 
     const hoverCard = document.getElementById("hover-card");
 
+    glCanvas.addEventListener("pointercancel", () => {
+      isPointerDown = false;
+      state.draggedNode = null;
+      glCanvas.classList.remove("dragging");
+    });
     glCanvas.addEventListener("pointerdown", e => {
       isPointerDown = true;
       pointerMoved = false;
@@ -3269,7 +3291,7 @@
           } else {
             const cosY = Math.cos(state.yaw);
             const sinY = Math.sin(state.yaw);
-            const scale = state.camDist / 720;
+            const scale = state.camDist / Math.min(720, Math.max(320, viewWidth * 1.05));
             state.draggedNode.x += dx * cosY * scale;
             state.draggedNode.z -= dx * sinY * scale;
             state.draggedNode.y += dy * scale;
@@ -6773,6 +6795,7 @@
     let lastFpsTime = performance.now();
     const fpsEl = document.getElementById("fps-counter");
 
+    let lastOrbit = performance.now();
     function animate(now) {
       frameCount++;
       if (now - lastFpsTime >= 600) {
@@ -6781,7 +6804,8 @@
         frameCount = 0;
         lastFpsTime = now;
       }
-      renderFrame();
+      renderFrame(Math.max(0, Math.min(80, now - lastOrbit)));
+      lastOrbit = now;
       requestAnimationFrame(animate);
     }
     requestAnimationFrame(animate);
