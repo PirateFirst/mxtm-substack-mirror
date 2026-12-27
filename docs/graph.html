@@ -2815,6 +2815,60 @@
       }
     }
 
+    const quietMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let lead, began=0, nextBeat=0, recent=[], nearStars=[], lastDepth=new WeakMap();
+    function constellation(nodes,now){
+      const c=hudCtx;
+      if(now>=nextBeat || !nodes.includes(lead)){
+        let score=-Infinity, choice;
+        for(const n of nodes){
+          const depth=lastDepth.get(n)??n.sz;
+          lastDepth.set(n,n.sz);
+          if(n.sy<65||n.sy>viewHeight-85||n.sx<28||n.sx>viewWidth-28)continue;
+          const rank=Math.min(80,depth-n.sz)+(state.camDist-n.sz)*.18+Math.random()*60-(recent.includes(n)?300:0);
+          if(rank>score){score=rank;choice=n}
+        }
+        if(!choice)return;
+        lead=choice;recent=[lead,...recent.slice(0,11)];
+        began=now;nextBeat=now+1900+Math.random()*780;
+        nearStars=[];
+        for(const {source:s,target:t} of visibleEdges){
+          const other=s===lead?t:t===lead?s:null;
+          if(other&&other!==lead&&!nearStars.includes(other))nearStars.push(other);
+          if(nearStars.length===6)break;
+        }
+        if(parent!==window)parent.postMessage({kind:'mxtm-chime',id:lead.idx,title:String(lead.label||lead.id),pan:2*lead.sx/viewWidth-1},'https://purveyor.site');
+      }
+      const age=(now-began)/1000,x=lead.sx,y=lead.sy;
+      const fade=Math.min(1,age*5,Math.max(0,(nextBeat-now)/450));
+      c.save();
+      function glint(a,b,r,color){
+        c.save();c.translate(a,b);c.fillStyle=color;c.shadowColor=color;c.shadowBlur=9;
+        c.beginPath();c.moveTo(0,-r);
+        c.quadraticCurveTo(1,-1,r*.8,0);c.quadraticCurveTo(1,1,0,r);
+        c.quadraticCurveTo(-1,1,-r*.8,0);c.quadraticCurveTo(-1,-1,0,-r);c.fill();c.restore();
+      }
+      if(!quietMotion.matches){
+        for(const n of nodes){
+          const k=Math.sin(now*.0017+n.idx*2.4);
+          if(k>.91)glint(n.sx,n.sy,2+65*(k-.91),'#c0f5ff');
+        }
+        const f=Math.min(1,age/.85);
+        c.strokeStyle='#7fe8ff';c.lineWidth=1.1;
+        for(const n of nearStars){
+          c.globalAlpha=.55*fade*(1-f*.8);
+          c.beginPath();c.moveTo(x,y);c.lineTo(n.sx,n.sy);c.stroke();
+          c.globalAlpha=fade;glint(x+(n.sx-x)*f,y+(n.sy-y)*f,7,'#9cfaff');
+        }
+      }
+      c.globalAlpha=fade;glint(x,y,quietMotion.matches?9:11+9*Math.exp(-age*4),'#fff3b7');
+      c.font='bold 14px system-ui';c.textAlign='center';c.textBaseline='middle';
+      const title=lead.shortLabel,w=Math.min(viewWidth-24,c.measureText(title).width+24);
+      const left=Math.max(12,Math.min(viewWidth-w-12,x-w/2)),top=y+12;
+      c.fillStyle='#05152d';c.strokeStyle='#ffda7e';c.lineWidth=1;
+      c.beginPath();c.roundRect(left,top,w,28,9);c.fill();c.stroke();
+      c.fillStyle='#ffe298';c.fillText(title,left+w/2,top+14,w-14);c.restore();
+    }
     function renderFrame(dt) {
       if (viewWidth < 10 || viewHeight < 10) return;
 
@@ -3135,7 +3189,7 @@
       hudCtx.textBaseline = "top";
       hudCtx.font = '500 11.5px "Google Sans", "Inter", system-ui, sans-serif';
 
-      const placedBoxes = [];
+      const placedBoxes = []; if(state.mode3D && !hasSpotlight)hudCtx.globalAlpha=.68;
 
       // Prioritize spotlighted / higher degree nodes for label placement
       const labelCandidates = renderNodes.slice().sort((a, b) => {
@@ -3216,6 +3270,8 @@
         }
         hudCtx.fillText(lbl, lx, ly + 1);
       }
+      hudCtx.globalAlpha=1; if(state.mode3D && !hasSpotlight && !isPointerDown && renderNodes.length)
+        constellation(renderNodes,performance.now());
 
       hudCtx.restore();
     }
