@@ -2366,7 +2366,17 @@
     let visibleNodes = [];
     let visibleEdges = [];
 
+    // Report selection pause even when the embedding frame's rAF is throttled.
+    let lastChimeBlocked=null;
+    function postChimeState(force=false){
+      const blocked=!!state.selectedNode||!state.mode3D;
+      if(parent!==window&&(force||lastChimeBlocked!==blocked)){
+        lastChimeBlocked=blocked;
+        parent.postMessage({kind:'mxtm-chime-state',blocked},'https://purveyor.site');
+      }
+    }
     function updateVisibilityAndSpotlight() {
+      postChimeState();
       const focusNode = state.hoveredNode || state.selectedNode;
       state.spotlightMap = focusNode
         ? computeBfsHops(focusNode.id, state.hopDepth)
@@ -2817,8 +2827,8 @@
 
     const quietMotion = matchMedia('(prefers-reduced-motion: reduce)');
     let lead, began=0, nextBeat=0, recent=[], nearStars=[], lastDepth=new WeakMap();
-    function constellation(nodes,now){
-      const c=hudCtx;
+    let chimeClockEnabled=false,chimeTimer=null,lastChimeNodes=[];
+    function selectChime(nodes,now){
       if(now>=nextBeat || !nodes.includes(lead)){
         let score=-Infinity, choice;
         for(const n of nodes){
@@ -2828,7 +2838,7 @@
           const rank=Math.min(80,depth-n.sz)+(state.camDist-n.sz)*.18+Math.random()*60-(recent.includes(n)?300:0);
           if(rank>score){score=rank;choice=n}
         }
-        if(!choice)return;
+        if(!choice)return false;
         lead=choice;recent=[lead,...recent.slice(0,11)];
         began=now;nextBeat=now+1900+Math.random()*780;
         nearStars=[];
@@ -2839,6 +2849,22 @@
         }
         if(parent!==window)parent.postMessage({kind:'mxtm-chime',id:lead.idx,title:String(lead.label||lead.id),pan:2*lead.sx/viewWidth-1},'https://purveyor.site');
       }
+      return !!lead&&nodes.includes(lead);
+    }
+    function chimeClockTick(){
+      if(chimeTimer!==null){clearTimeout(chimeTimer);chimeTimer=null}
+      if(!chimeClockEnabled||document.hidden||state.selectedNode||!state.mode3D)return;
+      // Use original projected graph snapshot and recent-node avoidance.
+      // No physics, canvas draw, or changes to the musical cue selection algorithm.
+      const nodes=lastChimeNodes.filter(n=>n.visible);
+      const emittedOrPending=nodes.length&&selectChime(nodes,performance.now());
+      // Cold-start or filtered-empty graph: no fabricated notes and no tight retry loop.
+      chimeTimer=setTimeout(chimeClockTick,emittedOrPending?Math.max(500,nextBeat-performance.now()):2300);
+    }
+    function constellation(nodes,now){
+      const c=hudCtx;
+      lastChimeNodes=nodes;
+      if(!selectChime(nodes,now))return;
       const age=(now-began)/1000,x=lead.sx,y=lead.sy;
       const fade=Math.min(1,age*5,Math.max(0,(nextBeat-now)/450));
       c.save();
@@ -3270,7 +3296,7 @@
         }
         hudCtx.fillText(lbl, lx, ly + 1);
       }
-      hudCtx.globalAlpha=1; if(state.mode3D && !hasSpotlight && !isPointerDown && renderNodes.length)
+      hudCtx.globalAlpha=1; postChimeState(); if(state.mode3D && !hasSpotlight && !isPointerDown && renderNodes.length)
         constellation(renderNodes,performance.now());
 
       hudCtx.restore();
@@ -3303,7 +3329,11 @@
     let isPointerDown = false, manualOrbit=false;
     glCanvas.style.touchAction='none';
     window.addEventListener('message',e=>{
-      if(e.origin!=='https://purveyor.site'||e.source!==parent||e.data?.kind!=='mxtm-orbit')return;
+      if(e.origin!=='https://purveyor.site'||e.source!==parent)return;
+      if(e.data?.kind==='mxtm-chime-state-request'){postChimeState(true);return;}
+      if(e.data?.kind==='mxtm-chime-clock'){chimeClockEnabled=e.data.enabled===true;chimeClockTick();return;}
+      if(e.data?.kind==='mxtm-chime-pulse'){if(chimeClockEnabled)chimeClockTick();return;}
+      if(e.data?.kind!=='mxtm-orbit')return;
       manualOrbit=e.data.manual===true;
       if(!manualOrbit){
         isPointerDown=false;
